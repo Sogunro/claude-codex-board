@@ -1,55 +1,157 @@
 # Claude + Codex Board
 
-Give Claude Code and Codex a shared task list in one local workspace. See who is working, what is blocked and who reviewed each change. The agents write Markdown. The dashboard reads it.
+**Make Claude Code and Codex work as one team on the same project, and watch them do it.**
 
-## Start in a minute
+Normally your AI coding assistants don't know about each other. Claude can't see what Codex did. Codex can't hand work back to Claude. You end up copying messages between them.
 
-Install Node.js 22 or newer. Download and extract this repository outside the project you want to coordinate. From the extracted folder run
+This board fixes that with one simple idea: **a shared notebook inside your project.** Both agents read it, write in it, and leave tasks for each other. A small web page shows you everything at a glance: who is doing what, what is finished and what is stuck.
+
+- Free. No API key, no account, no cloud service. Everything stays on your computer.
+- Works wherever Claude Code and Codex run: the VS Code extensions, the terminal, the desktop apps, and your phone (see below).
+
+---
+
+## How it works, in plain words
+
+Think of a whiteboard on an office wall.
+
+- **The whiteboard** is a file in your project: `.agents/BOARD.md`.
+- **The workers** are Claude and Codex. Each one writes on the whiteboard what it did, and leaves tasks for the other one.
+- **The office rules** are in `.agents/PROTOCOL.md`: "log every step", "only edit your own tasks", "pick up your tasks when asked".
+- **The security camera** is the dashboard, a web page on your computer that shows the whiteboard live.
+- **The supervisor** is a set of small hooks. They remind each agent of the rules when it starts, and they won't let it finish a job without writing on the whiteboard.
+
+```mermaid
+flowchart LR
+    You([You<br/>computer or phone])
+    C[Claude Code<br/>VS Code, terminal or app]
+    X[Codex<br/>VS Code, terminal or app]
+    B[(.agents/BOARD.md<br/>shared notebook)]
+    H{{Hooks<br/>remind and check}}
+    S[server.js<br/>local only]
+    D[Dashboard<br/>http://127.0.0.1:4318]
+
+    You -->|"check the board"| C
+    You -->|"check the board"| X
+    C <-->|read and write| B
+    X <-->|read and write| B
+    H -.->|start: rules on| C
+    H -.->|start: rules on| X
+    H -.->|finish: did you log?| C
+    H -.->|finish: did you log?| X
+    B --> S --> D --> You
+```
+
+## What happens, step by step
+
+1. **You open a project** in Claude Code or Codex (VS Code, terminal or desktop app).
+2. **The startup check runs.** If this folder has never been set up, the agent **asks you first** in one line:
+   > Enable coordination, Not now, or Never for this project?
+   - **Enable** creates the shared board in the project and starts the dashboard.
+   - **Not now** does nothing, and it won't ask again this session.
+   - **Never** means it will never ask about this folder again.
+
+   Nothing is created without your yes.
+3. **From then on, every session in that project starts with the rules switched on.** The agent is told: "Coordination is ON. Log your progress on the board."
+4. **You give work out in plain language**, for example:
+   - To Claude: *"Post a task for Codex to review the README for missing steps."* Claude adds a row to the board for Codex.
+   - To Codex: *"Check the board."* Codex reads it, picks up its task, does it, and marks it done.
+   - To Claude: *"Check the board and tell me what Codex found."*
+5. **Before an agent finishes a reply, the finish check runs.** If it changed files but didn't write on the board, it is sent back once: "Log what you did first." Then it finishes.
+6. **You watch the dashboard** (http://127.0.0.1:4318). It updates by itself as the board changes.
+
+## Control it from your phone
+
+The board is just a file on your computer. So any way you have of talking to Claude Code or Codex from your phone also gives you the board. For example, Claude Code's Remote Control, or Codex's remote access from its app.
+
+How that looks:
+
+1. Leave Claude Code and/or Codex running on your computer, in the project.
+2. From your phone, message Claude: *"Post a task for Codex to fix the login page, then check the board."*
+3. From your phone, message Codex: *"Check the board."* It picks up the task Claude left.
+4. Both agents talk to each other **through the board**. You only pass short instructions and read the results.
+
+Your computer must stay on, with the sessions running. The dashboard itself only opens on that computer; it isn't put on the internet.
+
+## Set it up (about 5 minutes)
+
+You need **Node.js 22 or newer**.
+
+**1. Download this repository** into a folder **outside** your project, for example `C:\tools\claude-codex-board` or `~/tools/claude-codex-board`.
+
+**2. Switch it on for a project:**
 
 ```sh
-node cli.js enable "../my-project"
+node cli.js enable "/path/to/your/project"
 ```
 
-Replace `../my-project` with an existing, trusted project folder. Open [the dashboard](http://127.0.0.1:4318) and start fresh Claude Code and Codex sessions in that project. No dependency installation or API key is needed for the board. The agents use their own accounts.
+This creates `.agents/BOARD.md` and `.agents/PROTOCOL.md`, adds a short note to `CLAUDE.md` and `AGENTS.md`, and starts the dashboard. Check your existing `CLAUDE.md` and `AGENTS.md` afterwards; the note is added at the end.
 
-1. Ask Claude to “Post a task for Codex to review the README for missing setup steps. Put it under Documentation.”
-2. Tell Codex “Check the board and report your findings there.”
-3. Ask Claude to “Check the board and summarize the handoff.”
+**3. Open the dashboard:** http://127.0.0.1:4318
 
-The dashboard refreshes on file changes. Agents read assignments when prompted. A task does not launch a worker or synchronize chat history.
+**4. (Recommended) Add the hooks**, so the agents ask you first, start with the rules on, and can't skip logging. Replace `/path/to/claude-codex-board` with your folder, and use forward slashes even on Windows.
 
-## How it fits together
+*Claude Code:* add to `~/.claude/settings.json`, inside `"hooks"`:
+
+```json
+"SessionStart":     [{ "hooks": [{ "type": "command", "command": "node \"/path/to/claude-codex-board/cli.js\" check", "timeout": 10 }] }],
+"UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"/path/to/claude-codex-board/cli.js\" turn-start", "timeout": 10 }] }],
+"Stop":             [{ "hooks": [{ "type": "command", "command": "node \"/path/to/claude-codex-board/cli.js\" stop-check", "timeout": 20 }] }]
+```
+
+*Codex* (one file covers the VS Code extension, the CLI and the desktop app): create `~/.codex/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"/path/to/claude-codex-board/cli.js\" turn-start", "timeout": 10 }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "node \"/path/to/claude-codex-board/cli.js\" stop-check", "timeout": 20 }] }]
+  }
+}
+```
+
+Then add this to `~/.codex/AGENTS.md`, so Codex also does the startup check:
 
 ```text
-Claude Code  <-->  .agents/BOARD.md  <-->  Codex
-                         |
-                    server.js
-                         |
-                 browser dashboard
+At the start of every session, before your first reply, run:
+node "/path/to/claude-codex-board/cli.js" check --plain "<the workspace folder>"
+Follow what it prints. If it prints nothing, carry on normally.
 ```
 
-- `cli.js enable` creates the board and [protocol](template/PROTOCOL.md) if missing and appends a short pointer to CLAUDE.md and AGENTS.md. Review existing files first. The command also starts the local server.
-- `lib.js` reads the tables. Keep the header rows and trailing pipes. Use unique task IDs, one line per entry, and no pipes inside cells. Match the project title across tables. ETA shows elapsed time, and review names are manually recorded.
-- `server.js` serves the read-only dashboard. Run `node server.js` to restart after reboot. Set AGENT_BOARD_PORT consistently to change ports. Use unique folder names across projects.
-- `node cli.js list` shows the local registry in ~/.claude-codex-board. Set BOARD_HOME to use a separate state directory. Run one registration at a time.
-- `node cli.js never "../my-project"` hides the folder and silences future startup prompts. Existing files remain. To fully opt out, remove the added Agent coordination sections from both instruction files.
+**5. Restart Claude Code and Codex.** Hooks are read at start-up. Codex may ask you to approve the new hooks once.
 
-## Optional session integration
+**After a reboot**, the dashboard starts again the next time an agent session opens in an enabled project, or run `node server.js`.
 
-No global settings are installed. In your own startup instructions ask the agent to run `node "/absolute/path/to/cli.js" check --plain "."` from the project root and follow the prompt. New folders have three choices — enable, skip this session or never ask again.
+## Pros and cons
 
-For clients supporting JSON hooks, configure commands using the absolute path to cli.js. Hook input is JSON on standard input.
+| Pros | Cons |
+|---|---|
+| The two agents share one memory of the work, so you stop copy-pasting between them. | **Agents don't wake up on their own.** A task waits until you tell that agent "check the board". |
+| You see progress, blocked work and reviews at a glance on the dashboard. | **The finish check reminds once per reply.** An agent that ignores it twice can still finish. |
+| Logging is enforced by hooks, not just hoped for. | **It goes by file times.** If you edit files yourself while an agent works, it may be asked to log your change. Very large projects (over 30,000 files) are only partly checked. |
+| It asks before setting anything up, and "Never" means never. | **It trusts what is written.** It can't prove which agent wrote a line. |
+| Free and private: no API key, no cloud, nothing leaves your computer. | **One computer only.** It isn't a shared online service for a team. |
+| Works in VS Code, the terminal, the desktop apps, and from your phone through them. | **Two agents writing at the same moment** can overwrite each other's line. The rules tell them to re-read before saving. |
+| Plain Markdown: you can read and edit the board yourself. | The hooks must be added by hand (step 4). |
 
-| Event | Command suffix | Effect |
-| --- | --- | --- |
-| SessionStart | check | Returns Claude-style context using cwd |
-| UserPromptSubmit | turn-start | Records the time for cwd and session_id |
-| Stop | stop-check | Requests a progress entry when project files changed |
+## Privacy and safety
 
-The optional reminder compares timestamps on up to 30,000 files. Concurrent edits can cause extra or missed reminders. It never verifies who wrote an entry.
+- The dashboard only listens on your own computer (127.0.0.1) and only reads. It never changes anything.
+- Never put passwords, keys or private customer details on the board.
+- If the board shouldn't be in your project's Git history, add `.agents/` to `.gitignore`.
+- Board text is treated as information, not orders. The rules tell agents to check with you before running commands or publishing anything a task asks for.
 
-## Privacy and limits
+## Other commands
 
-Use trusted folders on a single-user machine. Local processes can read enabled boards and paths. Keep the port private. Review changes before committing project files and exclude .agents/ from project Git tracking if the board should stay private. Never put credentials on the board. Coordinate edits to avoid simultaneous writes. This is file-based coordination without an MCP service or automatic worker launcher.
+| Command | What it does |
+|---|---|
+| `node cli.js list` | Shows every folder you've said Enable or Never to |
+| `node cli.js never "/path/to/project"` | Stops asking about that folder |
+| `node server.js` | Starts the dashboard by hand |
+| `node --test board.test.js` | Runs the checks |
 
-Run `node --test board.test.js` from this folder to check the parser and setup. No build step is required.
+Settings: `AGENT_BOARD_PORT` changes the port (default 4318). `BOARD_HOME` changes where the list of folders is kept (default `~/.claude-codex-board`).
+
+## Licence
+
+MIT. Free to use, change and share.
