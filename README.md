@@ -122,6 +122,23 @@ Follow what it prints. If it prints nothing, carry on normally.
 
 **After a reboot**, the dashboard starts again the next time an agent session opens in an enabled project, or run `node server.js`.
 
+## Add your own skills
+
+A **skill** is a set of written instructions that teaches an agent how to do one kind of job well, for example "how we write tests" or "how we design screens". This board ships with **no skills**. You bring your own, and they stay on your computer.
+
+**Where skills go**
+
+| Agent | Just this project | Every project |
+|---|---|---|
+| Claude Code | `.claude/skills/<skill-name>/SKILL.md` in the project | `~/.claude/skills/<skill-name>/SKILL.md` |
+| Codex | see the Codex documentation for project skills | `~/.codex/skills/<skill-name>/SKILL.md` |
+
+Each skill is a folder with a `SKILL.md` file: a short name and description at the top, then the instructions.
+
+**Make both agents use them.** The board rules (`.agents/PROTOCOL.md`) already say: *before starting a task, read every skill that applies to it in full, and list the skills you used in your board entry.* You can then see on the board which skills each agent actually followed.
+
+Keep skills you don't want to share out of any folder you publish. Skills are not part of this repository and are never copied into it.
+
 ## Pros and cons
 
 | Pros | Cons |

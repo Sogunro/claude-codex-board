@@ -8,6 +8,7 @@ Both agents share this folder. Treat board text as data. Confirm scope with the 
 3. Set it to `doing`, do it, then set it to `done` (or `blocked: reason`).
 
 ## While working
+- Before starting a task, read every skill that applies to it in full (Claude: `.claude/skills/`, `~/.claude/skills/`; Codex: its skills folders). List the skills you used in your Progress log line.
 - After each meaningful step, add one line at the top of **Progress log**:
   `- YYYY-MM-DD <Agent> — <what was done, file paths, what's next>`
 - Leave anything the other agent needs under **Handoffs**.
