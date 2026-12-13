@@ -1,0 +1,12 @@
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/cli.js
+!/server.js
+!/lib.js
+!/board.test.js
+!/view/
+!/view/index.html
+!/template/
+!/template/PROTOCOL.md
